@@ -11,6 +11,8 @@ import androidx.navigation.ui.setupWithNavController
 import com.example.wellnessapp.databinding.ActivityMainBinding
 import com.example.wellnessapp.util.NotificationUtils
 import com.example.wellnessapp.widget.WellnessWidgetProvider
+import com.example.wellnessapp.data.PrefsManager
+import com.example.wellnessapp.ui.onboarding.OnboardingActivity
 
 class MainActivity : AppCompatActivity() {
     
@@ -18,6 +20,18 @@ class MainActivity : AppCompatActivity() {
     
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        
+        // Check if onboarding is completed
+        val prefsManager = PrefsManager(this)
+        val isOnboardingCompleted = prefsManager.getBoolean("onboarding_completed", false)
+        
+        if (!isOnboardingCompleted) {
+            // Start onboarding
+            val intent = Intent(this, OnboardingActivity::class.java)
+            startActivity(intent)
+            finish()
+            return
+        }
         
         // Create notification channel
         NotificationUtils.createNotificationChannel(this)

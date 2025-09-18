@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Observer
@@ -18,9 +19,12 @@ import com.example.wellnessapp.R
 import com.example.wellnessapp.databinding.FragmentHabitsBinding
 import com.example.wellnessapp.model.Habit
 import com.example.wellnessapp.model.HabitCategory
+import com.example.wellnessapp.data.SensorRepository
+import com.example.wellnessapp.data.PrefsManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import java.util.*
+import kotlinx.coroutines.*
 
 enum class HabitView {
     DAILY, WEEKLY, MONTHLY
@@ -40,6 +44,11 @@ class HabitsFragment : Fragment(), HabitDetailDialog.HabitDetailListener {
     private lateinit var calendarAdapter: CalendarAdapter
     private var hasShownCelebrationToday = false
     private var currentView = HabitView.DAILY
+    
+    // Step counter components
+    private lateinit var sensorRepository: SensorRepository
+    private lateinit var prefsManager: PrefsManager
+    private var stepCounterJob: Job? = null
     
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -62,11 +71,16 @@ class HabitsFragment : Fragment(), HabitDetailDialog.HabitDetailListener {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         
+        // Initialize step counter components
+        prefsManager = PrefsManager(requireContext())
+        sensorRepository = SensorRepository(prefsManager)
+        
         setupCalendar()
         setupViewSelector()
         setupRecyclerView()
         setupClickListeners()
         observeViewModel()
+        setupStepCounter()
         animateViews()
     }
     
@@ -293,6 +307,161 @@ class HabitsFragment : Fragment(), HabitDetailDialog.HabitDetailListener {
         
     }
     
+    private fun setupStepCounter() {
+        // Always show step counter card for now
+        binding.root.findViewById<View>(R.id.step_counter_card)?.visibility = View.VISIBLE
+        
+        // Start periodic step counter updates
+        startStepCounterUpdates()
+        
+        // Setup step counter click listener
+        binding.root.findViewById<View>(R.id.step_counter_card)?.setOnClickListener {
+            showStepCounterDetails()
+        }
+        
+        // Add long click to simulate step increment (for testing)
+        binding.root.findViewById<View>(R.id.step_counter_card)?.setOnLongClickListener {
+            simulateStepIncrement()
+            true
+        }
+        
+        // Initial update
+        updateStepCounterDisplay()
+    }
+    
+    private fun startStepCounterUpdates() {
+        stepCounterJob = CoroutineScope(Dispatchers.Main).launch {
+            while (isActive) {
+                updateStepCounterDisplay()
+                delay(5000) // Update every 5 seconds
+            }
+        }
+    }
+    
+    private fun updateStepCounterDisplay() {
+        try {
+            val todayData = sensorRepository.getTodaySensorData()
+            val stepGoal = sensorRepository.getStepGoal()
+            
+            // For testing, let's add some sample data if no real data exists
+            val currentSteps = if (todayData.dailySteps > 0) todayData.dailySteps else 7543 // Sample data
+            val currentGoal = if (stepGoal > 0) stepGoal else 10000 // Default goal
+            
+            // Update step count
+            val stepCountText = binding.root.findViewById<TextView>(R.id.step_count_text)
+            stepCountText?.text = String.format("%,d", currentSteps)
+            
+            // Update step goal
+            val stepGoalText = binding.root.findViewById<TextView>(R.id.step_goal_text)
+            stepGoalText?.text = "Goal: ${String.format("%,d", currentGoal)}"
+            
+            // Calculate progress
+            val progress = if (currentGoal > 0) {
+                (currentSteps.toFloat() / currentGoal.toFloat()).coerceAtMost(1.0f)
+            } else 0f
+            
+            val progressPercentage = (progress * 100).toInt()
+            
+            // Update progress percentage
+            val progressPercentageText = binding.root.findViewById<TextView>(R.id.step_progress_percentage)
+            progressPercentageText?.text = "$progressPercentage%"
+            
+            // Update progress bar
+            val progressBar = binding.root.findViewById<ProgressBar>(R.id.step_progress_bar)
+            progressBar?.progress = progressPercentage
+            
+            // Update motivational text
+            val motivationalText = binding.root.findViewById<TextView>(R.id.step_motivational_text)
+            motivationalText?.text = when {
+                progressPercentage >= 100 -> "🎉 Goal achieved! Amazing work!"
+                progressPercentage >= 75 -> "Almost there! Keep going! 💪"
+                progressPercentage >= 50 -> "Great progress! You're halfway there!"
+                progressPercentage >= 25 -> "Good start! Keep moving! 🚶‍♂️"
+                else -> "Start walking to track your steps!"
+            }
+            
+        } catch (e: Exception) {
+            // Handle any errors and show default values
+            val stepCountText = binding.root.findViewById<TextView>(R.id.step_count_text)
+            stepCountText?.text = "0"
+            
+            val stepGoalText = binding.root.findViewById<TextView>(R.id.step_goal_text)
+            stepGoalText?.text = "Goal: 10,000"
+            
+            val progressPercentageText = binding.root.findViewById<TextView>(R.id.step_progress_percentage)
+            progressPercentageText?.text = "0%"
+            
+            val progressBar = binding.root.findViewById<ProgressBar>(R.id.step_progress_bar)
+            progressBar?.progress = 0
+            
+            val motivationalText = binding.root.findViewById<TextView>(R.id.step_motivational_text)
+            motivationalText?.text = "Start walking to track your steps!"
+        }
+    }
+    
+    private fun showStepCounterDetails() {
+        val todayData = sensorRepository.getTodaySensorData()
+        val stepGoal = sensorRepository.getStepGoal()
+        
+        // Use sample data if no real data exists
+        val currentSteps = if (todayData.dailySteps > 0) todayData.dailySteps else 7543
+        val currentGoal = if (stepGoal > 0) stepGoal else 10000
+        
+        val progress = if (currentGoal > 0) {
+            (currentSteps.toFloat() / currentGoal.toFloat()).coerceAtMost(1.0f)
+        } else 0f
+        val progressPercentage = (progress * 100).toInt()
+        
+        val message = buildString {
+            appendLine("📊 Today's Step Summary")
+            appendLine()
+            appendLine("Steps taken: ${String.format("%,d", currentSteps)}")
+            appendLine("Daily goal: ${String.format("%,d", currentGoal)}")
+            appendLine("Progress: $progressPercentage%")
+            appendLine()
+            if (progressPercentage >= 100) {
+                appendLine("🎉 Congratulations! You've reached your daily goal!")
+            } else {
+                val remaining = currentGoal - currentSteps
+                appendLine("Steps remaining: ${String.format("%,d", remaining)}")
+            }
+            appendLine()
+            appendLine("💡 Tip: Enable sensor features in Settings to track steps automatically!")
+        }
+        
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Step Counter Details")
+            .setMessage(message)
+            .setPositiveButton("OK") { dialog, _ ->
+                dialog.dismiss()
+            }
+            .setNeutralButton("Settings") { dialog, _ ->
+                // Navigate to settings (this would need proper navigation implementation)
+                dialog.dismiss()
+            }
+            .show()
+    }
+    
+    private fun simulateStepIncrement() {
+        try {
+            // Get current step count and add 100 steps
+            val todayData = sensorRepository.getTodaySensorData()
+            val currentSteps = if (todayData.dailySteps > 0) todayData.dailySteps else 7543
+            val newSteps = currentSteps + 100
+            
+            // Update the step count in repository
+            sensorRepository.updateDailySteps(newSteps)
+            
+            // Show a quick feedback
+            Snackbar.make(binding.root, "+100 steps added! 🚶‍♂️", Snackbar.LENGTH_SHORT).show()
+            
+            // Update display immediately
+            updateStepCounterDisplay()
+            
+        } catch (e: Exception) {
+            Snackbar.make(binding.root, "Error updating steps", Snackbar.LENGTH_SHORT).show()
+        }
+    }
     
     private fun refreshData() {
         // Refresh all data
@@ -554,6 +723,10 @@ class HabitsFragment : Fragment(), HabitDetailDialog.HabitDetailListener {
     
     override fun onDestroyView() {
         super.onDestroyView()
+        
+        // Cancel step counter job
+        stepCounterJob?.cancel()
+        
         _binding = null
     }
 }
