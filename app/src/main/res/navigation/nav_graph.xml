@@ -30,10 +30,10 @@
         tools:layout="@layout/fragment_settings" />
 
     <fragment
-        android:id="@+id/aboutFragment"
-        android:name="com.example.wellnessapp.ui.about.AboutFragment"
-        android:label="About"
-        tools:layout="@layout/fragment_about" />
+        android:id="@+id/profileFragment"
+        android:name="com.example.wellnessapp.ui.profile.ProfileFragment"
+        android:label="Profile"
+        tools:layout="@layout/fragment_profile" />
 
     <!-- Navigation Actions -->
     <action

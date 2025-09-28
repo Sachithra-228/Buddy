@@ -16,8 +16,7 @@
         <ImageView
             android:layout_width="120dp"
             android:layout_height="120dp"
-            android:src="@drawable/ic_launcher_foreground"
-            android:background="@drawable/gradient_primary"
+            android:background="@drawable/everwell"
             android:padding="24dp"
             android:layout_marginBottom="32dp"
             android:scaleType="centerInside" />

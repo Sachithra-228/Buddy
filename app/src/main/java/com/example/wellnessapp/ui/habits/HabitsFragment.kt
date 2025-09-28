@@ -8,6 +8,8 @@ import android.widget.TextView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import com.google.android.material.progressindicator.CircularProgressIndicator
+import com.google.android.material.button.MaterialButton
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Observer
@@ -319,6 +321,11 @@ class HabitsFragment : Fragment(), HabitDetailDialog.HabitDetailListener {
             showStepCounterDetails()
         }
         
+        // Edit goal action
+        binding.root.findViewById<MaterialButton>(R.id.step_edit_goal_btn)?.setOnClickListener {
+            showEditStepGoalDialog()
+        }
+
         // Add long click to simulate step increment (for testing)
         binding.root.findViewById<View>(R.id.step_counter_card)?.setOnLongClickListener {
             simulateStepIncrement()
@@ -347,56 +354,120 @@ class HabitsFragment : Fragment(), HabitDetailDialog.HabitDetailListener {
             val currentSteps = if (todayData.dailySteps > 0) todayData.dailySteps else 7543 // Sample data
             val currentGoal = if (stepGoal > 0) stepGoal else 10000 // Default goal
             
-            // Update step count
+            // Update step count with animation
             val stepCountText = binding.root.findViewById<TextView>(R.id.step_count_text)
-            stepCountText?.text = String.format("%,d", currentSteps)
-            
-            // Update step goal
+            animateCountChange(stepCountText, currentSteps)
+
+            // Update step goal (left of info row)
             val stepGoalText = binding.root.findViewById<TextView>(R.id.step_goal_text)
             stepGoalText?.text = "Goal: ${String.format("%,d", currentGoal)}"
-            
+
             // Calculate progress
             val progress = if (currentGoal > 0) {
                 (currentSteps.toFloat() / currentGoal.toFloat()).coerceAtMost(1.0f)
             } else 0f
-            
             val progressPercentage = (progress * 100).toInt()
-            
-            // Update progress percentage
-            val progressPercentageText = binding.root.findViewById<TextView>(R.id.step_progress_percentage)
-            progressPercentageText?.text = "$progressPercentage%"
-            
-            // Update progress bar
-            val progressBar = binding.root.findViewById<ProgressBar>(R.id.step_progress_bar)
-            progressBar?.progress = progressPercentage
-            
-            // Update motivational text
-            val motivationalText = binding.root.findViewById<TextView>(R.id.step_motivational_text)
-            motivationalText?.text = when {
-                progressPercentage >= 100 -> "🎉 Goal achieved! Amazing work!"
-                progressPercentage >= 75 -> "Almost there! Keep going! 💪"
-                progressPercentage >= 50 -> "Great progress! You're halfway there!"
-                progressPercentage >= 25 -> "Good start! Keep moving! 🚶‍♂️"
-                else -> "Start walking to track your steps!"
-            }
-            
+
+            // Update circular progress ring with animation
+            val circular = binding.root.findViewById<CircularProgressIndicator>(R.id.step_circular_progress)
+            circular?.setProgressCompat(progressPercentage, true)
+
+            // Check for milestone pulse
+            checkMilestonePulse(progressPercentage, circular)
+
+            // Update info row: percentage and remaining
+            val percentageText = binding.root.findViewById<TextView>(R.id.step_percentage_text)
+            percentageText?.text = "$progressPercentage%"
+
+            val remaining = (currentGoal - currentSteps).coerceAtLeast(0)
+            val remainingText = binding.root.findViewById<TextView>(R.id.step_remaining_text)
+            remainingText?.text = "Remaining: ${String.format("%,d", remaining)}"
+        
         } catch (e: Exception) {
-            // Handle any errors and show default values
-            val stepCountText = binding.root.findViewById<TextView>(R.id.step_count_text)
-            stepCountText?.text = "0"
-            
-            val stepGoalText = binding.root.findViewById<TextView>(R.id.step_goal_text)
-            stepGoalText?.text = "Goal: 10,000"
-            
-            val progressPercentageText = binding.root.findViewById<TextView>(R.id.step_progress_percentage)
-            progressPercentageText?.text = "0%"
-            
-            val progressBar = binding.root.findViewById<ProgressBar>(R.id.step_progress_bar)
-            progressBar?.progress = 0
-            
-            val motivationalText = binding.root.findViewById<TextView>(R.id.step_motivational_text)
-            motivationalText?.text = "Start walking to track your steps!"
+            // Fallback defaults
+            binding.root.findViewById<TextView>(R.id.step_count_text)?.text = "0"
+            binding.root.findViewById<TextView>(R.id.step_goal_text)?.text = "Goal: 10,000"
+            binding.root.findViewById<TextView>(R.id.step_percentage_text)?.text = "0%"
+            binding.root.findViewById<TextView>(R.id.step_remaining_text)?.text = "Remaining: 10,000"
+            binding.root.findViewById<CircularProgressIndicator>(R.id.step_circular_progress)?.setProgressCompat(0, false)
         }
+    }
+
+    private fun animateCountChange(textView: TextView?, newValue: Int) {
+        textView?.let { view ->
+            val currentText = view.text.toString().replace(",", "").toIntOrNull() ?: 0
+            if (currentText != newValue) {
+                // Animate the count change
+                val animator = android.animation.ValueAnimator.ofInt(currentText, newValue)
+                animator.duration = 800
+                animator.interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+                animator.addUpdateListener { anim ->
+                    val animatedValue = anim.animatedValue as Int
+                    view.text = String.format("%,d", animatedValue)
+                }
+                animator.start()
+            } else {
+                view.text = String.format("%,d", newValue)
+            }
+        }
+    }
+
+    private fun checkMilestonePulse(percentage: Int, circular: CircularProgressIndicator?) {
+        val milestones = listOf(25, 50, 75, 100)
+        if (percentage in milestones) {
+            circular?.let { ring ->
+                // Pulse animation for milestones
+                ring.animate()
+                    .scaleX(1.1f)
+                    .scaleY(1.1f)
+                    .setDuration(200)
+                    .withEndAction {
+                        ring.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(200)
+                            .start()
+                    }
+                    .start()
+                
+                // Show milestone message
+                val message = when (percentage) {
+                    25 -> "Great start! 🚶‍♂️"
+                    50 -> "Halfway there! 💪"
+                    75 -> "Almost there! 🔥"
+                    100 -> "Goal achieved! 🎉"
+                    else -> ""
+                }
+                if (message.isNotEmpty()) {
+                    Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun showEditStepGoalDialog() {
+        val currentGoal = sensorRepository.getStepGoal()
+        val input = android.widget.EditText(requireContext())
+        input.inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        input.hint = "Enter daily step goal"
+        input.setText(currentGoal.toString())
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Edit Step Goal")
+            .setView(input)
+            .setPositiveButton("Save") { dialog, _ ->
+                val value = input.text.toString().toIntOrNull()
+                if (value != null && value > 0) {
+                    sensorRepository.setStepGoal(value)
+                    Snackbar.make(binding.root, "Step goal updated", Snackbar.LENGTH_SHORT).show()
+                    updateStepCounterDisplay()
+                } else {
+                    Snackbar.make(binding.root, "Please enter a valid number", Snackbar.LENGTH_SHORT).show()
+                }
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel") { dialog, _ -> dialog.dismiss() }
+            .show()
     }
     
     private fun showStepCounterDetails() {

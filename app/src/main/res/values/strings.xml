@@ -8,6 +8,12 @@
     <string name="mood">Mood</string>
     <string name="settings">Settings</string>
     <string name="about">About</string>
+    <string name="profile">Profile</string>
+    <string name="edit_profile">Edit Profile</string>
+    <string name="step_goal">Step goal</string>
+    <string name="today_steps">Today\'s steps</string>
+    <string name="wellness_level">Wellness level</string>
+    <string name="notifications">Notifications</string>
     
     <!-- Habits -->
     <string name="todays_progress">Today\'s Progress</string>

@@ -22,8 +22,7 @@
             <ImageView
                 android:layout_width="80dp"
                 android:layout_height="80dp"
-                android:src="@drawable/ic_target"
-                android:background="@drawable/gradient_fitness"
+                android:src="@drawable/everwell"
                 android:padding="20dp"
                 android:layout_marginBottom="16dp"
                 android:scaleType="centerInside" />
@@ -217,7 +216,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Ready to start your wellness journey? 🚀"
+            android:text="Ready to start your wellness journey? "
             android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
             android:textColor="@color/primary"
             android:gravity="center"

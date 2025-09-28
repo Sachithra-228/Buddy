@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity() {
                 "habits" -> navController.navigate(R.id.habitsFragment)
                 "mood" -> navController.navigate(R.id.moodFragment)
                 "settings" -> navController.navigate(R.id.settingsFragment)
-                "about" -> navController.navigate(R.id.aboutFragment)
+                "profile" -> navController.navigate(R.id.profileFragment)
             }
         }
     }
